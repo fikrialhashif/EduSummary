@@ -15,38 +15,37 @@ os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
 
 # ── Config ───────────────────────────────────────────────────────────────────
 CONFIG_FILE = "model_config.json"
-MODEL_DIR   = "edusummary_bart_model"
 
+# Diganti: model tidak lagi disimpan lokal, tapi diambil langsung dari
+# Hugging Face Model Hub. MODEL_DIR dihapus, diganti MODEL_NAME.
+MODEL_NAME = "fikrialhashif17/edusummary-bart"
+
+# model_config.json tetap dipakai untuk info panjang input/output
+# dan info model di halaman web (tidak dipakai lagi untuk fallback model).
 with open(CONFIG_FILE) as f:
     model_config = json.load(f)
 
 MAX_INPUT_LENGTH  = model_config.get("max_input_length", 512)
 MAX_TARGET_LENGTH = model_config.get("max_target_length", 128)
-BASE_MODEL        = model_config.get("model_name", "facebook/bart-large-cnn")
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
-# ── Load model fine-tuned ────────────────────────────────────────────────────
-print(f"Loading tokenizer dari: {MODEL_DIR} ...")
-try:
-    tokenizer = AutoTokenizer.from_pretrained(MODEL_DIR)
-    print("Tokenizer OK.")
-except Exception as e:
-    print(f"Fallback tokenizer HuggingFace ({e})")
-    tokenizer = AutoTokenizer.from_pretrained(BASE_MODEL)
-    tokenizer.save_pretrained(MODEL_DIR)
+# ── Load model fine-tuned dari Hugging Face Hub ──────────────────────────────
+# Load dilakukan satu kali saat module diimport / app pertama dijalankan
+# (Flask hanya mengeksekusi bagian ini sekali di proses utama, bukan per-request).
+# Tidak ada mekanisme fallback lagi — jika load gagal, aplikasi akan error saat
+# startup (fail-fast), sesuai kebutuhan deployment Render.
+print("Loading tokenizer from Hugging Face...")
+tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME)
+print("Tokenizer loaded successfully.")
 
-print(f"Loading model dari: {MODEL_DIR} ...")
-try:
-    model = AutoModelForSeq2SeqLM.from_pretrained(MODEL_DIR)
-    print("Model fine-tuned OK.")
-except Exception as e:
-    print(f"Fallback model HuggingFace ({e})")
-    model = AutoModelForSeq2SeqLM.from_pretrained(BASE_MODEL)
+print("Loading model from Hugging Face...")
+model = AutoModelForSeq2SeqLM.from_pretrained(MODEL_NAME)
+print("Model loaded successfully.")
 
 model.to(device)
 model.eval()
-print(f"Siap. Device: {device}")
+print(f"Running on device: {device}")
 
 
 # ── 1. Ekstraksi PDF (seluruh halaman, tanpa batas karakter) ─────────────────
