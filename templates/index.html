@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EduSummary — Peringkasan Materi Otomatis</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+
+  <!-- ── Ambient background particles ─────────────────────────── -->
+  <canvas id="bg-canvas"></canvas>
+
+  <!-- ── Navigation ────────────────────────────────────────────── -->
+  <nav class="nav">
+    <div class="nav-inner">
+      <div class="nav-brand">
+        <div class="nav-logo">
+          <svg width="22" height="22" viewBox="0 0 22 22" fill="none">
+            <rect x="1" y="1" width="9" height="9" rx="2" fill="#4FD1FF" opacity="0.9"/>
+            <rect x="12" y="1" width="9" height="9" rx="2" fill="#A78BFA" opacity="0.7"/>
+            <rect x="1" y="12" width="9" height="9" rx="2" fill="#A78BFA" opacity="0.7"/>
+            <rect x="12" y="12" width="9" height="9" rx="2" fill="#4FD1FF" opacity="0.5"/>
+          </svg>
+        </div>
+        <span class="nav-name">EduSummary</span>
+        <span class="nav-tag">BART · IndoSum</span>
+      </div>
+      <div class="nav-right">
+        <div class="model-badge">
+          <span class="badge-dot"></span>
+          Model aktif
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- ── Hero ──────────────────────────────────────────────────── -->
+  <section class="hero">
+    <div class="hero-eyebrow">NLP untuk Pendidikan · Politeknik Caltex Riau</div>
+    <h1 class="hero-title">
+      Pahami materi lebih cepat<br />
+      <span class="hero-accent">dengan satu klik.</span>
+    </h1>
+    <p class="hero-sub">
+      Unggah dokumen PDF perkuliahan, modul, atau handout — EduSummary akan menghasilkan
+      ringkasan padat menggunakan model BART yang telah di-<em>fine-tune</em> pada data IndoSum.
+    </p>
+
+    <!-- ROUGE info pills -->
+    <div class="rouge-row">
+      <div class="rouge-pill">
+        <span class="rouge-label">ROUGE-1</span>
+        <span class="rouge-val" id="r1">{{ "%.2f"|format(model_config.rouge1) }}</span>
+      </div>
+      <div class="rouge-pill">
+        <span class="rouge-label">ROUGE-2</span>
+        <span class="rouge-val" id="r2">{{ "%.2f"|format(model_config.rouge2) }}</span>
+      </div>
+      <div class="rouge-pill">
+        <span class="rouge-label">ROUGE-L</span>
+        <span class="rouge-val" id="rl">{{ "%.2f"|format(model_config.rougeL) }}</span>
+      </div>
+      <div class="rouge-pill rouge-pill--model">
+        <span class="rouge-label">Model</span>
+        <span class="rouge-val rouge-val--sm">facebook/bart-large-cnn</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Upload zone ───────────────────────────────────────────── -->
+  <section class="upload-section">
+    <div class="upload-card" id="upload-card">
+
+      <!-- drop zone -->
+      <div class="drop-zone" id="drop-zone">
+        <input type="file" id="file-input" accept=".pdf" hidden />
+
+        <div class="drop-idle" id="state-idle">
+          <div class="drop-icon-wrap">
+            <svg class="drop-icon" viewBox="0 0 64 64" fill="none">
+              <path d="M32 44V20M32 20L22 30M32 20L42 30" stroke="#4FD1FF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+              <rect x="8" y="48" width="48" height="8" rx="4" fill="#4FD1FF" fill-opacity="0.12"/>
+            </svg>
+          </div>
+          <p class="drop-label">Seret &amp; lepas PDF di sini</p>
+          <p class="drop-sub">atau</p>
+          <button class="btn-browse" id="btn-browse">Pilih file PDF</button>
+          <p class="drop-hint">Maks. 16 MB · Hanya format .pdf</p>
+        </div>
+
+        <!-- selected state -->
+        <div class="drop-selected" id="state-selected" style="display:none">
+          <div class="file-info-row">
+            <div class="file-icon">
+              <svg viewBox="0 0 32 32" fill="none">
+                <rect width="32" height="32" rx="6" fill="#4FD1FF" fill-opacity="0.1"/>
+                <path d="M10 8h8l6 6v10a2 2 0 01-2 2H10a2 2 0 01-2-2V10a2 2 0 012-2z" stroke="#4FD1FF" stroke-width="1.5"/>
+                <path d="M18 8v6h6" stroke="#4FD1FF" stroke-width="1.5" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div class="file-meta">
+              <span class="file-name" id="file-name-display">—</span>
+              <span class="file-size" id="file-size-display">—</span>
+            </div>
+            <button class="btn-remove" id="btn-remove" title="Ganti file">✕</button>
+          </div>
+          <button class="btn-summarize" id="btn-summarize">
+            <span id="btn-label">Ringkas Sekarang</span>
+            <svg viewBox="0 0 20 20" fill="none" class="btn-arrow">
+              <path d="M4 10h12M12 6l4 4-4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- scan line overlay (active during processing) -->
+      <div class="scan-overlay" id="scan-overlay" style="display:none">
+        <div class="scan-content">
+          <div class="scan-bar"></div>
+          <div class="scan-icon">
+            <svg viewBox="0 0 48 48" fill="none">
+              <circle cx="24" cy="24" r="20" stroke="#4FD1FF" stroke-width="2" stroke-dasharray="6 4" class="spin-ring"/>
+              <path d="M16 24h16M24 16v16" stroke="#A78BFA" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <p class="scan-label" id="scan-label">Menganalisis dokumen…</p>
+          <div class="scan-steps">
+            <div class="step-item" id="step-1">
+              <div class="step-dot step-dot--done"></div>
+              <span>Ekstraksi teks PDF</span>
+            </div>
+            <div class="step-item" id="step-2">
+              <div class="step-dot"></div>
+              <span>Tokenisasi &amp; chunking</span>
+            </div>
+            <div class="step-item" id="step-3">
+              <div class="step-dot"></div>
+              <span>Inferensi BART</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Result section ────────────────────────────────────────── -->
+  <section class="result-section" id="result-section" style="display:none">
+    <div class="result-card">
+
+      <div class="result-header">
+        <div class="result-title-row">
+          <div class="result-icon">
+            <svg viewBox="0 0 24 24" fill="none">
+              <path d="M9 12l2 2 4-4" stroke="#4FD1FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="12" cy="12" r="10" stroke="#4FD1FF" stroke-width="1.5"/>
+            </svg>
+          </div>
+          <h2 class="result-title">Ringkasan Dokumen</h2>
+        </div>
+        <div class="result-stats" id="result-stats"></div>
+      </div>
+
+      <div class="result-body">
+        <div class="result-text-wrap">
+          <p class="result-text" id="result-text"></p>
+        </div>
+      </div>
+
+      <div class="result-footer">
+        <button class="btn-copy" id="btn-copy">
+          <svg viewBox="0 0 20 20" fill="none">
+            <rect x="7" y="7" width="10" height="10" rx="2" stroke="currentColor" stroke-width="1.5"/>
+            <path d="M13 7V5a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2" stroke="currentColor" stroke-width="1.5"/>
+          </svg>
+          Salin ringkasan
+        </button>
+        <button class="btn-reset" id="btn-reset">
+          <svg viewBox="0 0 20 20" fill="none">
+            <path d="M4 10a8 8 0 018-8 8 8 0 014.9 1.7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            <path d="M16 4v4h-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          Ringkas dokumen lain
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Error toast ────────────────────────────────────────────── -->
+  <div class="toast" id="toast">
+    <svg viewBox="0 0 20 20" fill="none" class="toast-icon">
+      <circle cx="10" cy="10" r="9" stroke="#FF6B6B" stroke-width="1.5"/>
+      <path d="M10 6v5M10 13v1" stroke="#FF6B6B" stroke-width="1.8" stroke-linecap="round"/>
+    </svg>
+    <span id="toast-msg">Terjadi kesalahan.</span>
+  </div>
+
+  <!-- ── How it works ───────────────────────────────────────────── -->
+  <section class="how-section">
+    <h3 class="how-title">Cara kerja EduSummary</h3>
+    <div class="how-grid">
+      <div class="how-card">
+        <div class="how-num">01</div>
+        <div class="how-icon">
+          <svg viewBox="0 0 40 40" fill="none">
+            <path d="M10 8h14l8 8v16a2 2 0 01-2 2H10a2 2 0 01-2-2V10a2 2 0 012-2z" stroke="#4FD1FF" stroke-width="1.5"/>
+            <path d="M24 8v8h8" stroke="#4FD1FF" stroke-width="1.5" stroke-linecap="round"/>
+            <path d="M14 22h12M14 27h8" stroke="#4FD1FF" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <h4>Ekstraksi PDF</h4>
+        <p>PyMuPDF membaca teks langsung dari struktur PDF, mengabaikan gambar dan elemen visual. Maksimum 3.000 karakter diambil.</p>
+      </div>
+      <div class="how-card">
+        <div class="how-num">02</div>
+        <div class="how-icon">
+          <svg viewBox="0 0 40 40" fill="none">
+            <rect x="6" y="16" width="28" height="4" rx="2" fill="#A78BFA" fill-opacity="0.3"/>
+            <rect x="6" y="22" width="20" height="4" rx="2" fill="#A78BFA" fill-opacity="0.2"/>
+            <circle cx="34" cy="12" r="5" stroke="#A78BFA" stroke-width="1.5"/>
+            <path d="M32 12h4M34 10v4" stroke="#A78BFA" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <h4>Tokenisasi</h4>
+        <p>Teks dinormalisasi lalu di-tokenisasi menggunakan BPE tokenizer BART, dipotong di 512 token agar sesuai batas model.</p>
+      </div>
+      <div class="how-card">
+        <div class="how-num">03</div>
+        <div class="how-icon">
+          <svg viewBox="0 0 40 40" fill="none">
+            <rect x="4" y="10" width="16" height="20" rx="3" stroke="#4FD1FF" stroke-width="1.5"/>
+            <rect x="20" y="10" width="16" height="20" rx="3" stroke="#A78BFA" stroke-width="1.5"/>
+            <path d="M12 20h4M24 20h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity="0.4"/>
+          </svg>
+        </div>
+        <h4>Fine-tuned BART</h4>
+        <p>Model <code>facebook/bart-large-cnn</code> yang telah di-<em>fine-tune</em> pada ~14 ribu artikel IndoSum melakukan peringkasan abstraktif.</p>
+      </div>
+      <div class="how-card">
+        <div class="how-num">04</div>
+        <div class="how-icon">
+          <svg viewBox="0 0 40 40" fill="none">
+            <path d="M8 20h8l4-8 4 16 4-8 4 4h4" stroke="#4FD1FF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <h4>Evaluasi ROUGE</h4>
+        <p>Kualitas ringkasan diukur dengan ROUGE-1, ROUGE-2, dan ROUGE-L terhadap ringkasan referensi dataset IndoSum.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Footer ────────────────────────────────────────────────── -->
+  <footer class="footer">
+    <p>EduSummary · Kelas 3TIE · Politeknik Caltex Riau</p>
+    <p class="footer-sub">Praktikum NLP — Fine-tuning BART + IndoSum Dataset</p>
+  </footer>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

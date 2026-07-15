@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.pyc
+
+# Upload Folder
+uploads/
+
+# Model BART
+edusummary_bart_model/
+
+# Virtual Environment
+venv/
+.venv/
+
+# VS Code
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db

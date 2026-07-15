@@ -1,0 +1,8 @@
+{
+  "model_name": "facebook/bart-large-cnn",
+  "max_input_length": 512,
+  "max_target_length": 200,
+  "rouge1": 66.06,
+  "rouge2": 56.48,
+  "rougeL": 62.24
+}
